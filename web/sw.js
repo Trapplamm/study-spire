@@ -1,5 +1,5 @@
 /* Study Spire Offline-First Service Worker (Zero Save Loss) */
-const CACHE_NAME = 'study-spire-v1.1.5-115';
+const CACHE_NAME = 'study-spire-v1.2.2-122';
 const PRECACHE_URLS = [
   './',
   './index.html',
