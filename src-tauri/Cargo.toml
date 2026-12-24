@@ -1,0 +1,16 @@
+[package]
+name = "study-spire"
+version = "1.1.5"
+description = "Study Spire - 学习尖塔"
+authors = ["Study Spire"]
+edition = "2021"
+
+[lib]
+name = "study_spire_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = [] }

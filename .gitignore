@@ -1,0 +1,10 @@
+node_modules/
+android/
+src-tauri/target/
+dist-win/
+*.jks
+*.keystore
+keystore_base64.txt
+study_spire_v*.html
+.DS_Store
+Thumbs.db

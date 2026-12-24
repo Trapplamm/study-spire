@@ -1,0 +1,143 @@
+name: Build Android APK & Windows EXE
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: "自定义发布版本号标签（留空则自动读取 web/version.json）"
+        required: false
+        default: ""
+
+permissions:
+  contents: write
+
+jobs:
+  meta:
+    runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.ver.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: ver
+        run: |
+          if [ -n "${{ github.event.inputs.release_tag }}" ]; then
+            TAG="${{ github.event.inputs.release_tag }}"
+          elif [[ "${{ github.ref }}" == refs/tags/* ]]; then
+            TAG="${{ github.ref_name }}"
+          else
+            VER=$(python3 -c "import json; print(json.load(open('web/version.json'))['version'])")
+            TAG="v${VER}"
+          fi
+          echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
+
+  build-android:
+    needs: meta
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Install Python Pillow for icon patching
+        run: python3 -m pip install --quiet pillow
+
+      - name: Install dependencies & scaffold Capacitor Android
+        run: |
+          npm install
+          npx cap add android
+          python3 scripts/patch_android.py
+          npx cap sync android
+
+      - name: Build Android APK (Signed Release if secrets set, else Debug)
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_PASS: ${{ secrets.ANDROID_KEYSTORE_PASS }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASS: ${{ secrets.ANDROID_KEY_PASS }}
+        run: |
+          cd android
+          chmod +x gradlew
+          if [ -n "$KEYSTORE_B64" ] && [ -n "$KEYSTORE_PASS" ]; then
+            echo "Building SIGNED Release APK..."
+            ./gradlew assembleRelease --no-daemon
+            echo "$KEYSTORE_B64" | base64 --decode > release.jks
+            BUILD_TOOLS=$(ls -d "$ANDROID_HOME/build-tools/"* | sort -V | tail -n 1)
+            "$BUILD_TOOLS/zipalign" -f -v 4 app/build/outputs/apk/release/app-release-unsigned.apk app-aligned.apk
+            "$BUILD_TOOLS/apksigner" sign               --ks release.jks               --ks-pass "pass:$KEYSTORE_PASS"               --ks-key-alias "${KEY_ALIAS:-studyspire}"               --key-pass "pass:${KEY_PASS:-$KEYSTORE_PASS}"               --out ../StudySpire-Android-${{ needs.meta.outputs.tag }}.apk               app-aligned.apk
+          else
+            echo "No release keystore secrets set -> Building installable Debug APK..."
+            ./gradlew assembleDebug --no-daemon
+            cp app/build/outputs/apk/debug/app-debug.apk ../StudySpire-Android-${{ needs.meta.outputs.tag }}.apk
+          fi
+
+      - name: Upload Android APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: android-apk
+          path: StudySpire-Android-*.apk
+
+  build-windows:
+    needs: meta
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - name: Install npm deps & build Tauri v2 Windows App
+        run: |
+          npm install
+          npx tauri build
+
+      - name: Collect Windows Portable EXE & Setup Installer
+        shell: pwsh
+        run: |
+          $tag = "${{ needs.meta.outputs.tag }}"
+          New-Item -ItemType Directory -Force -Path dist-win | Out-Null
+          Copy-Item "src-tauri/target/release/study-spire.exe" "dist-win/StudySpire-Windows-Portable-$tag.exe"
+          $nsis = Get-ChildItem "src-tauri/target/release/bundle/nsis/*.exe" | Select-Object -First 1
+          if ($nsis) {
+            Copy-Item $nsis.FullName "dist-win/StudySpire-Windows-Setup-$tag.exe"
+          }
+
+      - name: Upload Windows EXE artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: windows-exe
+          path: dist-win/*.exe
+
+  publish-release:
+    needs: [meta, build-android, build-windows]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download all artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: release-files
+          merge-multiple: true
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ needs.meta.outputs.tag }}
+          name: "学习尖塔 Study Spire ${{ needs.meta.outputs.tag }}"
+          body: |
+            ### 跨平台客户端安装包（直接覆盖安装，保留全部存档与试卷卡带）
+            - **Android 手机**：下载 `StudySpire-Android-*.apk` 安装
+            - **Windows 电脑免安装版**：下载 `StudySpire-Windows-Portable-*.exe` 双击即玩
+            - **Windows 电脑安装版**：下载 `StudySpire-Windows-Setup-*.exe` 安装（带开始菜单快捷方式）
+          files: release-files/*

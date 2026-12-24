@@ -1,0 +1,20 @@
+{
+  "name": "study-spire-app",
+  "version": "1.1.5",
+  "private": true,
+  "description": "Study Spire (学习尖塔) 跨平台软件包：PWA + Android APK + Windows EXE",
+  "scripts": {
+    "sync:html": "python scripts/sync_web.py",
+    "cap:sync": "npx cap sync android",
+    "tauri:build": "npx tauri build"
+  },
+  "dependencies": {
+    "@capacitor/app": "^6.0.1",
+    "@capacitor/core": "^6.1.2"
+  },
+  "devDependencies": {
+    "@capacitor/android": "^6.1.2",
+    "@capacitor/cli": "^6.1.2",
+    "@tauri-apps/cli": "^2.1.0"
+  }
+}

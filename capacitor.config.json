@@ -1,0 +1,12 @@
+{
+  "appId": "com.studyspire.app",
+  "appName": "学习尖塔",
+  "webDir": "web",
+  "server": {
+    "androidScheme": "https"
+  },
+  "android": {
+    "allowMixedContent": true,
+    "backgroundColor": "#070a12"
+  }
+}
