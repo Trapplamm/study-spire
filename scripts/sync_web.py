@@ -38,7 +38,14 @@ SHELL_SCRIPT_TAG = '<script src="./app-shell.js" defer></script>'
 
 
 def parse_semver(html_text: str, filename: str):
-    # Try V115 / v116 from filename first, then <title>, then .v95-ver
+    # Try dotted semver first (e.g. V1.4.0 / v1.4.0) from filename, then <title>
+    for src in (filename, html_text[:600]):
+        m = re.search(r'[vV](\d+)\.(\d+)\.(\d+)', src)
+        if m:
+            major, minor, patch = int(m.group(1)), int(m.group(2)), int(m.group(3))
+            code = major * 100 + minor * 10 + patch
+            return f'{major}.{minor}.{patch}', f'V{major}.{minor}.{patch}', code
+    # Fallback: legacy V115 / v116 format
     num = None
     for src in (filename, html_text[:600]):
         m = re.search(r'[vV](\d{2,4})', src)
