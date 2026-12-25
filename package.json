@@ -1,6 +1,6 @@
 {
   "name": "study-spire-app",
-  "version": "1.4.0",
+  "version": "1.4.4",
   "private": true,
   "description": "Study Spire (学习尖塔) 跨平台软件包：PWA + Android APK + Windows EXE",
   "scripts": {
