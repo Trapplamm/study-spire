@@ -38,24 +38,31 @@ SHELL_SCRIPT_TAG = '<script src="./app-shell.js" defer></script>'
 
 
 def parse_semver(html_text: str, filename: str):
-    # Try dotted semver first (e.g. V1.4.0 / v1.4.0) from filename, then <title>
-    for src in (filename, html_text[:600]):
+    # Gather candidate sources: filename, <title> anywhere in HTML, and .v95-ver badge
+    sources = [filename]
+    m_title = re.search(r'<title[^>]*>(.*?)</title>', html_text, re.S | re.I)
+    if m_title:
+        sources.append(m_title.group(1))
+    m_badge = re.search(r'class="v95-ver">([^<]+)<', html_text)
+    if m_badge:
+        sources.append(m_badge.group(1))
+    sources.append(html_text[:600])
+
+    # Try dotted semver first (e.g. V1.8.22 / v1.4.0)
+    for src in sources:
         m = re.search(r'[vV](\d+)\.(\d+)\.(\d+)', src)
         if m:
             major, minor, patch = int(m.group(1)), int(m.group(2)), int(m.group(3))
-            code = major * 100 + minor * 10 + patch
+            code = major * 10000 + minor * 100 + patch
             return f'{major}.{minor}.{patch}', f'V{major}.{minor}.{patch}', code
+
     # Fallback: legacy V115 / v116 format
     num = None
-    for src in (filename, html_text[:600]):
+    for src in sources:
         m = re.search(r'[vV](\d{2,4})', src)
         if m:
             num = int(m.group(1))
             break
-    if num is None:
-        m = re.search(r'class="v95-ver">[vV](\d{2,4})<', html_text)
-        if m:
-            num = int(m.group(1))
     if num is None:
         return '1.0.0', 'V100', 100
     major = num // 100

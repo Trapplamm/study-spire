@@ -1,6 +1,6 @@
 [package]
 name = "study-spire"
-version = "1.4.4"
+version = "1.8.22"
 description = "Study Spire - 学习尖塔"
 authors = ["Study Spire"]
 edition = "2021"
