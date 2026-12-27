@@ -1,6 +1,7 @@
 {
-  "version": "1.8.22",
-  "tag": "V1.8.22",
-  "versionCode": 10822,
-  "builtAt": "2026-12-26T15:07:14Z"
+  "version": "2.0.0",
+  "androidVersionName": "2.0",
+  "tag": "V2.0",
+  "versionCode": 20000,
+  "builtAt": "2026-12-27T03:14:32Z"
 }

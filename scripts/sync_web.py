@@ -48,13 +48,21 @@ def parse_semver(html_text: str, filename: str):
         sources.append(m_badge.group(1))
     sources.append(html_text[:600])
 
-    # Try dotted semver first (e.g. V1.8.22 / v1.4.0)
+    # Try 3-part dotted semver first (e.g. V1.8.22 / v1.4.0)
     for src in sources:
         m = re.search(r'[vV](\d+)\.(\d+)\.(\d+)', src)
         if m:
             major, minor, patch = int(m.group(1)), int(m.group(2)), int(m.group(3))
             code = major * 10000 + minor * 100 + patch
             return f'{major}.{minor}.{patch}', f'V{major}.{minor}.{patch}', code
+
+    # Try 2-part dotted version (e.g. V2.0 -> semver 2.0.0, tag V2.0)
+    for src in sources:
+        m = re.search(r'[vV](\d+)\.(\d+)(?!\.\d)', src)
+        if m:
+            major, minor = int(m.group(1)), int(m.group(2))
+            code = major * 10000 + minor * 100
+            return f'{major}.{minor}.0', f'V{major}.{minor}', code
 
     # Fallback: legacy V115 / v116 format
     num = None
@@ -142,6 +150,7 @@ def main():
     # Update version.json
     ver_obj = {
         'version': semver,
+        'androidVersionName': tag.lstrip('vV'),
         'tag': tag,
         'versionCode': code,
         'builtAt': datetime.now(timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ'),
